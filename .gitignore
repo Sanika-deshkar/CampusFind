@@ -3,7 +3,7 @@ node_modules/
 backend/node_modules/
 frontend/node_modules/
 
-# Environment variables
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
@@ -11,12 +11,15 @@ frontend/node_modules/
 # Build output
 dist/
 build/
+coverage/
 
 # Logs
 *.log
 npm-debug.log*
 
-# Editor/system files
+# Editor and local tool files
 .vscode/
+.serena/
+.code0/
 .DS_Store
 Thumbs.db
