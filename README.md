@@ -60,22 +60,21 @@
 
 ## 4. Screenshots
 
-- **Welcome Page (`/`):**  
- <img width="1901" height="907" alt="image" src="https://github.com/user-attachments/assets/cae7bfb3-047b-4d61-b1a5-44f74adbfc89" />
+- **Welcome Page:**  
+  <img width="1901" height="907" alt="image" src="https://github.com/user-attachments/assets/cae7bfb3-047b-4d61-b1a5-44f74adbfc89" />
 - **Browse, Search & Filter (`/items`):**  
-  `![Browse Items](docs/screenshots/browse-items.png)`
+  <img width="1897" height="915" alt="image" src="https://github.com/user-attachments/assets/1a85a541-5ced-4617-8dd4-9187ec72749a" />
+
 - **Student Dashboard (`/dashboard`):**  
-  `![Student Dashboard](docs/screenshots/student-dashboard.png)`
+  <img width="1902" height="916" alt="image" src="https://github.com/user-attachments/assets/ab4051cc-12d4-4842-b6dc-9b7268f7392c" />
+
 - **Report Item Form (`/report`):**  
-  `![Report Item](docs/screenshots/report-item.png)`
-- **Item Details & Private Claim Form (`/items/:id`):**  
-  `![Item Detail and Claim](docs/screenshots/item-detail-claim.png)`
+  <img width="1897" height="912" alt="image" src="https://github.com/user-attachments/assets/eb0466db-220a-435f-b4c5-0ccc3ab05546" />
 - **My Claims with Pickup Details (`/my-claims`):**  
-  `![My Claims](docs/screenshots/my-claims.png)`
+  <img width="1897" height="906" alt="image" src="https://github.com/user-attachments/assets/2ecfb607-fe9c-4070-909f-6e3a96bbbbc7" />
+
 - **Admin Workspace — Overview & Claims (`/admin`):**  
-  `![Admin Dashboard](docs/screenshots/admin-dashboard.png)`
-- **Responsive Mobile View:**  
-  `![Mobile View](docs/screenshots/mobile-view.png)`
+  <img width="1917" height="907" alt="image" src="https://github.com/user-attachments/assets/518afb0a-e3bd-46d6-92a4-3aed5195af33" />
 
 ---
 
