@@ -1,7 +1,9 @@
+
 {
   "name": "campusfind-backend",
   "version": "1.0.0",
   "description": "CampusFind backend API (Express + MongoDB)",
+  "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

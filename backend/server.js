@@ -5,6 +5,7 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const errorHandler = require("./middleware/errorHandler");
 const AppError = require("./utils/AppError");
+const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 
@@ -16,7 +17,10 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "campusfind-backend" });
 });
 
-// 404 for anything else — turned into an AppError so the handler formats it
+// API routes
+app.use("/api/auth", authRoutes);
+
+// 404 for unmatched routes — turned into an AppError so the handler formats it
 app.use((_req, _res, next) => {
   next(new AppError("Not found", 404));
 });
