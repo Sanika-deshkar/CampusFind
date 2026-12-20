@@ -60,10 +60,8 @@
 
 ## 4. Screenshots
 
-> *Add your screenshots inside `docs/screenshots/` and update filenames below if needed.*
-
 - **Welcome Page (`/`):**  
-  `![Welcome Page](docs/screenshots/welcome.png)`
+ <img width="1901" height="907" alt="image" src="https://github.com/user-attachments/assets/cae7bfb3-047b-4d61-b1a5-44f74adbfc89" />
 - **Browse, Search & Filter (`/items`):**  
   `![Browse Items](docs/screenshots/browse-items.png)`
 - **Student Dashboard (`/dashboard`):**  
