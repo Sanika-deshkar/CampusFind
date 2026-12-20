@@ -40,8 +40,19 @@ const getMyClaims = async (req, res, next) => {
   try {
     const claims = await Claim.find({ claimer: req.user.userId })
       .populate("item")
+      .populate("reviewedBy", "name email")
       .sort({ createdAt: -1 });
-    res.json({ claims });
+
+    // Only share the reviewing admin's contact info on approved claims (for pickup coordination).
+    const formattedClaims = claims.map((claim) => {
+      const obj = claim.toObject();
+      if (obj.status !== "approved") {
+        obj.reviewedBy = null;
+      }
+      return obj;
+    });
+
+    res.json({ claims: formattedClaims });
   } catch (err) {
     next(err);
   }
@@ -51,7 +62,8 @@ const getAllClaims = async (req, res, next) => {
   try {
     const claims = await Claim.find()
       .populate("item")
-      .populate("claimer", "email role")
+      .populate("claimer", "name email role")
+      .populate("reviewedBy", "name email")
       .sort({ createdAt: -1 });
     res.json({ claims });
   } catch (err) {
@@ -61,14 +73,22 @@ const getAllClaims = async (req, res, next) => {
 
 const decideClaim = async (req, res, next) => {
   try {
-    const { status } = req.body || {};
+    const { status, adminNote } = req.body || {};
     if (!["approved", "rejected"].includes(status)) {
       return next(new AppError("Status must be approved or rejected", 400));
     }
+    if (adminNote !== undefined && typeof adminNote !== "string") {
+      return next(new AppError("Admin note must be a string", 400));
+    }
+    const cleanNote = typeof adminNote === "string" ? adminNote.trim() : "";
+    if (cleanNote.length > 500) {
+      return next(new AppError("Admin note cannot exceed 500 characters", 400));
+    }
 
+    const reviewedAt = new Date();
     const claim = await Claim.findOneAndUpdate(
       { _id: req.params.id, status: "pending" },
-      { status },
+      { status, adminNote: cleanNote, reviewedBy: req.user.userId, reviewedAt },
       { new: true, runValidators: true }
     );
     if (!claim) {
@@ -77,24 +97,48 @@ const decideClaim = async (req, res, next) => {
       return next(new AppError("Only pending claims can be decided", 409));
     }
 
+    let autoRejectedCount = 0;
+    const resetClaim = () =>
+      Claim.findOneAndUpdate(
+        { _id: claim._id, status: "approved" },
+        { status: "pending", adminNote: "", reviewedBy: null, reviewedAt: null }
+      );
+
     if (status === "approved") {
       try {
         const item = await Item.findOneAndUpdate(
           { _id: claim.item, status: "open" },
-          { status: "resolved" },
+          { status: "resolved", updatedAt: Date.now() },
           { new: true }
         );
         if (!item) {
-          await Claim.findOneAndUpdate({ _id: claim._id, status: "approved" }, { status: "pending" });
+          await resetClaim();
           return next(new AppError("Item is no longer open", 409));
         }
+
+        // Automatically reject any other pending claims for the same resolved item.
+        const rejectedOthers = await Claim.updateMany(
+          { item: claim.item, _id: { $ne: claim._id }, status: "pending" },
+          {
+            status: "rejected",
+            adminNote: "Another claim for this item was approved.",
+            reviewedBy: req.user.userId,
+            reviewedAt
+          }
+        );
+        autoRejectedCount = rejectedOthers.modifiedCount || 0;
       } catch (err) {
-        await Claim.findOneAndUpdate({ _id: claim._id, status: "approved" }, { status: "pending" });
+        await resetClaim();
         throw err;
       }
     }
 
-    res.json({ claim });
+    const populatedClaim = await Claim.findById(claim._id)
+      .populate("item")
+      .populate("claimer", "name email role")
+      .populate("reviewedBy", "name email");
+
+    res.json({ claim: populatedClaim, autoRejectedCount });
   } catch (err) {
     next(err);
   }

@@ -2,6 +2,12 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
 const userSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    trim: true,
+    maxlength: [80, "Name cannot exceed 80 characters"],
+    default: ""
+  },
   email: {
     type: String,
     required: true,

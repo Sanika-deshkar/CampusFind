@@ -1,53 +1,58 @@
-import { Link, Route, Routes } from "react-router";
+import { Outlet, Route, Routes } from "react-router";
 import Navbar from "./components/Navbar.jsx";
+import Footer from "./components/Footer.jsx";
+import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import WelcomePage from "./pages/WelcomePage.jsx";
+import NotFoundPage from "./pages/NotFoundPage.jsx";
 import AuthPage from "./pages/AuthPages.jsx";
+import BrowseItemsPage from "./pages/BrowseItemsPage.jsx";
+import ItemDetailPage from "./pages/ItemDetailPage.jsx";
+import StudentDashboardPage from "./pages/StudentDashboardPage.jsx";
+import ReportItemPage from "./pages/ReportItemPage.jsx";
+import MyItemsPage from "./pages/MyItemsPage.jsx";
+import MyClaimsPage from "./pages/MyClaimsPage.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
-import {
-  BrowseItemsPage,
-  ItemDetailPage,
-  MyClaimsPage,
-  MyItemsPage,
-  ReportItemPage
-} from "./pages/StudentPages.jsx";
 
-const WelcomePage = () => (
-  <main className="welcome">
-    <p className="eyebrow">Your campus, a little more connected</p>
-    <h1>Lost something? Let’s help it find its way back.</h1>
-    <p className="intro">CampusFind makes it easier to report lost items and return things found around campus.</p>
-    <Link className="primary-link" to="/items">Explore campus items</Link>
-  </main>
-);
-
-const NotFoundPage = () => (
-  <main className="welcome">
-    <p className="eyebrow">Page not found</p>
-    <h1>This page isn’t on the map.</h1>
-    <Link className="text-link" to="/">Return home</Link>
-  </main>
+const PublicLayout = () => (
+  <div className="public-shell">
+    <Navbar />
+    <main className="public-main">
+      <Outlet />
+    </main>
+    <Footer />
+  </div>
 );
 
 const App = () => (
-  <div className="app-shell">
-    <Navbar />
-    <Routes>
+  <Routes>
+    {/* Public routes with clean top navigation and footer */}
+    <Route element={<PublicLayout />}>
       <Route path="/" element={<WelcomePage />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
       <Route path="/items" element={<BrowseItemsPage />} />
       <Route path="/items/:id" element={<ItemDetailPage />} />
-      <Route element={<ProtectedRoute requireAdmin />}>
-        <Route path="/admin" element={<AdminDashboard />} />
-      </Route>
-      <Route element={<ProtectedRoute />}>
+      <Route path="*" element={<NotFoundPage />} />
+    </Route>
+
+    {/* Authenticated Student & Admin workspace routes with sidebar navigation */}
+    <Route element={<ProtectedRoute />}>
+      <Route element={<WorkspaceLayout />}>
+        <Route path="/dashboard" element={<StudentDashboardPage />} />
         <Route path="/report" element={<ReportItemPage />} />
         <Route path="/my-items" element={<MyItemsPage />} />
         <Route path="/my-claims" element={<MyClaimsPage />} />
       </Route>
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
-  </div>
+    </Route>
+
+    {/* Admin-only workspace routes */}
+    <Route element={<ProtectedRoute requireAdmin />}>
+      <Route element={<WorkspaceLayout />}>
+        <Route path="/admin" element={<AdminDashboard />} />
+      </Route>
+    </Route>
+  </Routes>
 );
 
 export default App;

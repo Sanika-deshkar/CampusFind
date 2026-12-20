@@ -1,4 +1,5 @@
 import Item from "../models/Item.js";
+import Claim from "../models/Claim.js";
 import AppError from "../utils/AppError.js";
 
 const editableFields = ["type", "category", "title", "description", "location"];
@@ -6,13 +7,48 @@ const editableFields = ["type", "category", "title", "description", "location"];
 const isOwnerOrAdmin = (item, user) =>
   Boolean(user && (user.role === "admin" || item.owner.toString() === user.userId));
 
+// Escape regex special characters so user search input is treated as plain text.
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const listItems = async (req, res, next) => {
   try {
     const filter = { isPublic: true };
-    if (req.query.type) filter.type = req.query.type;
-    if (req.query.category) filter.category = req.query.category;
-    const items = await Item.find(filter).sort({ createdAt: -1 });
-    res.json({ items });
+    if (["lost", "found"].includes(req.query.type)) filter.type = req.query.type;
+    if (typeof req.query.category === "string" && req.query.category.trim()) {
+      filter.category = req.query.category.trim();
+    }
+    if (["open", "resolved"].includes(req.query.status)) filter.status = req.query.status;
+
+    if (typeof req.query.q === "string" && req.query.q.trim()) {
+      const searchPattern = new RegExp(escapeRegex(req.query.q.trim()), "i");
+      filter.$or = [
+        { title: searchPattern },
+        { description: searchPattern },
+        { location: searchPattern },
+        { category: searchPattern }
+      ];
+    }
+
+    const total = await Item.countDocuments(filter);
+
+    // Optional pagination: only slice results when page or limit is provided.
+    const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+    let itemsQuery = Item.find(filter).sort({ createdAt: -1 });
+    let pagination = { page: 1, limit: total || 1, total, totalPages: 1 };
+
+    if (hasPagination) {
+      const parsedLimit = Number.parseInt(req.query.limit, 10);
+      const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 50) : 9;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const parsedPage = Number.parseInt(req.query.page, 10);
+      const page = Number.isFinite(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, totalPages) : 1;
+
+      itemsQuery = itemsQuery.skip((page - 1) * limit).limit(limit);
+      pagination = { page, limit, total, totalPages };
+    }
+
+    const items = await itemsQuery;
+    res.json({ items, pagination });
   } catch (err) {
     next(err);
   }
@@ -33,7 +69,15 @@ const getItem = async (req, res, next) => {
     if (!item || (!item.isPublic && !isOwnerOrAdmin(item, req.user))) {
       return next(new AppError("Item not found", 404));
     }
-    res.json({ item });
+
+    // If signed in, let the user know if they already submitted a private claim for this item.
+    let myClaim = null;
+    if (req.user) {
+      myClaim = await Claim.findOne({ item: item._id, claimer: req.user.userId })
+        .select("_id status message createdAt");
+    }
+
+    res.json({ item, myClaim });
   } catch (err) {
     next(err);
   }
@@ -81,6 +125,8 @@ const deleteItem = async (req, res, next) => {
     if (!isOwnerOrAdmin(item, req.user)) {
       return next(new AppError("You can only delete your own items", 403));
     }
+    // Remove claims linked to this item so no orphaned pending claims remain.
+    await Claim.deleteMany({ item: item._id });
     await item.deleteOne();
     res.status(204).end();
   } catch (err) {
@@ -95,7 +141,7 @@ const updateStatus = async (req, res, next) => {
     }
     const item = await Item.findByIdAndUpdate(
       req.params.id,
-      { status: req.body.status },
+      { status: req.body.status, updatedAt: Date.now() },
       { new: true, runValidators: true }
     );
     if (!item) return next(new AppError("Item not found", 404));

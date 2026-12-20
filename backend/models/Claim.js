@@ -22,6 +22,21 @@ const claimSchema = new mongoose.Schema({
     enum: ["pending", "approved", "rejected"],
     default: "pending"
   },
+  adminNote: {
+    type: String,
+    trim: true,
+    maxlength: [500, "Admin note cannot exceed 500 characters"],
+    default: ""
+  },
+  reviewedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null
+  },
+  reviewedAt: {
+    type: Date,
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now

@@ -1,18 +1,39 @@
 # CampusFind
 
-CampusFind is a small campus lost-and-found app. Students can post lost or found items, browse reports, and send a private claim for an open found item. Admins review claim messages and approve or reject them.
+CampusFind is a full-stack **Smart Campus Lost and Found Management System** built with the MERN stack (**MongoDB, Express.js, React 19, Node.js**) and JWT authentication.
 
-The MVP uses React, Vite, React Router, Express, MongoDB, and JWT authentication. Item photos are outside the current scope.
+Students can create accounts, report lost or found belongings, search and filter the campus board, submit private ownership claims for open found items, and track claim decisions. Admins manage reported items, review private proof messages, and approve or reject claims from a dedicated workspace.
+
+## Key Features
+
+### Student Portal
+- **Authentication:** Register (with full name, email, and password), sign in, persistent session restoration, and automatic logout on expired tokens.
+- **Student Dashboard (`/dashboard`):** Quick actions, live personal summary stats, recent personal reports/claims, and latest campus board items.
+- **Browse & Search (`/items`):** Keyword search, type tabs (All / Lost / Found), category and status filters, URL-synced filters (survives refresh), reset filters, and server-side pagination.
+- **Item Details (`/items/:id`):** Contextual status notices, owner/admin controls, private ownership claim form with duplicate-claim prevention and character counter.
+- **Report Item (`/report`):** Clean lost/found form with client- and server-side validation.
+- **My Reports (`/my-items`):** Filter own reports, edit via modal dialog, and delete with confirmation modal.
+- **My Claims (`/my-claims`):** Status summary cards, filters, item status visibility, private proof messages, and decision guidance.
+
+### Admin Workspace (`/admin`)
+- **Overview:** Live statistics for items (lost/found, open/resolved) and claims (pending/approved/rejected), pending claim queue, and recent reports.
+- **Manage Items:** Search and filter all reports, toggle open/resolved status, edit item details in a modal, and delete reports (with linked claim cleanup).
+- **Review Claims:** Filter and search claims, view full private ownership proof in a detail modal, and approve or reject with confirmation dialogs. Approving a claim atomically marks the item `resolved` and automatically rejects competing pending claims for that item.
+
+## Tech Stack
+
+- **Frontend:** React 19, React Router 8, Vite 8, CSS custom properties (no heavy UI/icon libraries)
+- **Backend:** Node.js, Express 4, MongoDB, Mongoose 8, JWT (`jsonwebtoken`), `bcryptjs`
 
 ## Requirements
 
-- Node.js 22.12 or newer (Vite also supports Node.js 20.19+).
-- npm.
-- A local MongoDB server running at `mongodb://127.0.0.1:27017`, or a MongoDB URI set in `backend/.env`.
+- Node.js 20.19+ (22.12+ recommended)
+- npm
+- MongoDB running locally at `mongodb://127.0.0.1:27017` (or a `MONGO_URI` in `backend/.env`)
 
-## Run locally
+## Run Locally
 
-1. Configure the backend in PowerShell:
+1. **Configure and start the backend** (PowerShell):
 
    ```powershell
    cd backend
@@ -20,18 +41,16 @@ The MVP uses React, Vite, React Router, Express, MongoDB, and JWT authentication
    Copy-Item .env.example .env
    ```
 
-   Edit `backend/.env`. Set a unique JWT secret and different admin/student seed emails and passwords. Seed passwords must contain at least six characters. The seed script creates the demo users and sample items; it does not reset existing passwords.
-
-2. Seed the database and start the API:
+   Edit `backend/.env` with your own `JWT_SECRET` and distinct admin/student seed credentials (minimum 6-character passwords). Optional `SEED_ADMIN_NAME` and `SEED_STUDENT_NAME` configure display names.
 
    ```powershell
    npm run seed
    npm run dev
    ```
 
-   The API listens on `http://127.0.0.1:5000` by default.
+   The API runs on `http://127.0.0.1:5000` by default.
 
-3. In a second terminal, start the frontend:
+2. **Start the frontend** (in a second terminal):
 
    ```powershell
    cd frontend
@@ -42,64 +61,68 @@ The MVP uses React, Vite, React Router, Express, MongoDB, and JWT authentication
 
    Open the local URL printed by Vite. `VITE_API_URL` defaults to `http://127.0.0.1:5000/api`.
 
-4. With MongoDB and the API running, you can check the demo endpoints from another terminal:
+3. **Optional API smoke test** (with MongoDB and backend running):
 
    ```powershell
    cd backend
    npm run smoke
    ```
 
-   The smoke script logs in as the seeded student and admin, checks `/api/health`, `/api/auth/me`, item listing, and both claims views. It does not create or delete data.
-
-## Manual demo checklist
-
-Run this with MongoDB, the backend, and frontend active. Use separate browser profiles for the seeded student and admin accounts.
-
-1. Open `/items`; confirm seeded lost and found items appear and the type filters work.
-2. Open a found item as the student and send a claim message. Confirm the item owner cannot claim their own item.
-3. Open `/my-claims` as the student; confirm the new claim is pending and its private message appears.
-4. Sign in as the admin and open `/admin`; confirm the claim, claimant email, and proof message are visible.
-5. Approve the claim. Confirm it moves to Approved, and the item is marked resolved. Check the student's `/my-claims` view.
-6. As the student, post a lost item, edit it from `/my-items`, and delete it. Confirm the list updates after each action.
-7. Sign out and open `/my-items`; confirm the app redirects to sign in. Sign in as a student and open `/admin`; confirm the app redirects away from the admin page.
-
-## Main routes
+## Routes
 
 | Route | Access | Purpose |
 | --- | --- | --- |
-| `/` | Public | CampusFind welcome page |
-| `/items` | Public | Browse and filter lost/found posts |
-| `/items/:id` | Public | Item details and claim form for open found items |
+| `/` | Public | Welcome landing page with live summary & recent reports |
+| `/items` | Public | Search, filter, paginate, and browse campus reports |
+| `/items/:id` | Public | Item details, claim submission, and owner/admin actions |
 | `/login`, `/register` | Public | Sign in or create a student account |
+| `/dashboard` | Signed in | Student overview, quick actions, and recent activity |
 | `/report` | Signed in | Post a lost or found item |
-| `/my-items` | Signed in | View, edit, and delete your own reports |
-| `/my-claims` | Signed in | View your private claim messages and decisions |
-| `/admin` | Admin | Review private proof messages and approve/reject claims |
+| `/my-items` | Signed in | Manage, edit, and delete your own reports |
+| `/my-claims` | Signed in | Track submitted private claims and decisions |
+| `/admin` | Admin | Tabbed admin workspace (`overview`, `items`, `claims`) |
 
-## API overview
+## API Endpoints
 
-- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
-- `GET /api/items`, `GET /api/items/mine`, `GET /api/items/:id`
-- `POST /api/items`, `PATCH /api/items/:id`, `DELETE /api/items/:id`
-- `PATCH /api/items/:id/status` (admin only)
-- `POST /api/claims`, `GET /api/claims/mine`
-- `GET /api/claims`, `PATCH /api/claims/:id/status` (admin only)
+- **Auth:** `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
+- **Items:**
+  - `GET /api/items` (supports optional `type`, `category`, `status`, `q`, `page`, `limit`)
+  - `GET /api/items/mine` (auth)
+  - `GET /api/items/:id` (optional auth; returns `myClaim` when signed in)
+  - `POST /api/items` (auth)
+  - `PATCH /api/items/:id` (owner or admin)
+  - `DELETE /api/items/:id` (owner or admin; removes linked claims)
+  - `PATCH /api/items/:id/status` (admin only)
+- **Claims:**
+  - `POST /api/claims` (auth; open found items only, one claim per user per item, cannot claim own item)
+  - `GET /api/claims/mine` (auth)
+  - `GET /api/claims` (admin only)
+  - `PATCH /api/claims/:id/status` (admin only; approving resolves item & rejects competing pending claims)
 
-Claim messages are returned only to the claimant and admins. Each student can submit one claim per item. Approving a claim marks its item resolved.
+## Project Structure
 
-## Important files
+```text
+backend/
+  config/db.js              MongoDB connection
+  controllers/              authController, itemController, claimController
+  middleware/               auth (JWT + RBAC), errorHandler, loginRateLimit, validation
+  models/                   User, Item, Claim schemas
+  routes/                   authRoutes, itemRoutes, claimRoutes
+  scripts/apiSmokeTest.js   Non-destructive API smoke test
+  utils/AppError.js         Operational error class
+  seed.js                   Idempotent seed script
+  server.js                 Express app setup
 
-- `backend/server.js` — Express app and route mounting.
-- `backend/config/db.js` — MongoDB connection.
-- `backend/models/` — User, Item, and Claim schemas.
-- `backend/controllers/` and `backend/routes/` — API handlers and endpoints.
-- `backend/seed.js` — Idempotent local demo data setup.
-- `backend/scripts/apiSmokeTest.js` — Non-destructive API smoke check.
-- `frontend/src/App.jsx` — React Router route table.
-- `frontend/src/context/AuthContext.jsx` — JWT session and user state.
-- `frontend/src/lib/api.js` — Shared API client.
-- `frontend/src/pages/` — Student and admin screens.
+frontend/src/
+  components/               Icons, UI, Navbar, Footer, WorkspaceLayout, ProtectedRoute
+  context/AuthContext.jsx   JWT session & global auth state
+  lib/api.js                Fetch wrapper with auth header & 401 handling
+  lib/constants.js          Shared categories, formatters, error helpers
+  pages/                    Welcome, Auth, BrowseItems, ItemDetail, StudentDashboard,
+                            ReportItem, MyItems, MyClaims, AdminDashboard, NotFound
+  App.jsx                   Route table & public/workspace layouts
+  main.jsx                  App entry point
+  styles.css                Responsive design system
+```
 
-Environment files are ignored by Git. Keep real passwords and JWT secrets in local `.env` files, not in `.env.example` or committed files.
-
-Vite's current Node.js requirements are documented in the [Vite getting started guide](https://vite.dev/guide/).
+Keep real credentials and JWT secrets only in local `.env` files, never in committed files.

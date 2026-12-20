@@ -1,24 +1,40 @@
 import User from "../models/User.js";
 import { generateToken } from "../middleware/auth.js";
 
+const formatUser = (user) => ({
+  id: user._id,
+  name: user.name || "",
+  email: user.email,
+  role: user.role
+});
+
 const register = async (req, res, next) => {
   try {
-    const { email, password } = req.body || {};
+    const { name, email, password } = req.body || {};
 
     if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       return res.status(400).json({ error: { message: "Email and password are required" } });
     }
+    if (name !== undefined && typeof name !== "string") {
+      return res.status(400).json({ error: { message: "Name must be a string" } });
+    }
 
+    const normalizedName = typeof name === "string" ? name.trim() : "";
     const normalizedEmail = email.trim().toLowerCase();
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(409).json({ error: { message: "Email already registered" } });
     }
 
-    const user = await User.create({ email: normalizedEmail, password, role: "student" });
+    const user = await User.create({
+      name: normalizedName,
+      email: normalizedEmail,
+      password,
+      role: "student"
+    });
 
     const token = generateToken(user);
-    res.status(201).json({ token, user: { id: user._id, email: user.email, role: user.role } });
+    res.status(201).json({ token, user: formatUser(user) });
   } catch (err) {
     if (err.code === 11000) {
       return res.status(409).json({ error: { message: "Email already registered" } });
@@ -46,7 +62,7 @@ const login = async (req, res, next) => {
     }
 
     const token = generateToken(user);
-    res.json({ token, user: { id: user._id, email: user.email, role: user.role } });
+    res.json({ token, user: formatUser(user) });
   } catch (err) {
     next(err);
   }
@@ -58,7 +74,7 @@ const me = async (req, res, next) => {
     if (!user) {
       return res.status(404).json({ error: { message: "User not found" } });
     }
-    res.json({ user: { id: user._id, email: user.email, role: user.role } });
+    res.json({ user: formatUser(user) });
   } catch (err) {
     next(err);
   }
