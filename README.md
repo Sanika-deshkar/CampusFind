@@ -311,32 +311,7 @@ npm run build
 
 ---
 
-## 13. Security Highlights
-
-- Passwords hashed with **`bcryptjs`** via Mongoose `pre("save")` hook; never returned in API responses.
-- Public signup hardcodes `role: "student"` to prevent privilege escalation.
-- `auth` middleware verifies the JWT **and** queries MongoDB for the user's live `role` so deleted accounts or role changes take effect immediately.
-- Two-layer authorization: `requireAdmin` middleware + ownership checks (`isOwnerOrAdmin`).
-- Mass-assignment protection: `updateItem` whitelists `editableFields` (`type`, `category`, `title`, `description`, `location`).
-- Claim proof messages are private to the claimant and admins; admin contact info (`reviewedBy`) is revealed to a student **only** when their claim is `approved`.
-- Unique compound index `{ item: 1, claimer: 1 }` prevents duplicate claims at the database level.
-- `escapeRegex()` sanitizes search input against regex injection / ReDoS.
-- In-memory IP rate limiter on `POST /api/auth/login` (`10` attempts / `15` min, `Retry-After` + `429`).
-- `validateObjectId` rejects malformed Mongo IDs early with HTTP `400`.
-
----
-
-## 14. Engineering Decisions
-
-- **Streamlined MVP Scope:** Kept the codebase intentionally clean, modular, and dependency-light so it runs smoothly on low-RAM machines and remains straightforward to maintain.
-- **Admin Posts Found Desk Items:** Real campus lost-and-found offices receive items physically, so both students and admins can post `Found` items while only students submit claims and admins verify them.
-- **Atomic Conditional Updates + Rollback:** Prevents double-approval race conditions on standalone MongoDB instances without requiring replica-set-only setup.
-- **URL-Synced Filters (`useSearchParams`):** Keeps search, filters, pagination, and active admin tabs intact across browser refreshes and shareable links.
-- **Reusable Shared Components:** `ItemFormFields`, `ItemCard`, `Modal`, `ConfirmModal`, `StatusBadge`, `Alert`, and `Pagination` eliminate duplication across Student and Admin flows.
-
----
-
-## 15. Limitations & Future Improvements
+## 13. Limitations & Future Improvements
 
 **Current Limitations:**
 - Rate limiter is in-memory (resets on restart; use Redis for multi-instance production).
@@ -353,7 +328,7 @@ npm run build
 
 ---
 
-## 16. Repository Structure
+## 14. Repository Structure
 
 ```text
 CampusFind/
@@ -389,6 +364,6 @@ CampusFind/
 
 ---
 
-## 17. License
+## 15. License
 
 This project is open-source for educational and portfolio purposes. Add a `LICENSE` file if you wish to specify redistribution terms.
