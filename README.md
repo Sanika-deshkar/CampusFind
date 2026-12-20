@@ -363,7 +363,22 @@ CampusFind/
 ```
 
 ---
+## 15. AI Development Experience – Code0
 
-## 15. License
+I used the Code0 VS Code Extension to assist with the development of CampusFind.
+
+| Development Activity | How Code0 Helped | Independent Verification & Outcome |
+|---|---|---|
+| Backend Setup | Generated Express server structure, configuration and error handling. | Reviewed project structure and configuration. |
+| Database Models | Created User, Item and Claim Mongoose schemas. | Reviewed fields, validations and relationships. |
+| Authentication | Assisted with JWT authentication, password hashing and role-based authorization. | Reviewed token handling and access restrictions. |
+| REST APIs | Helped implement item management and claim management APIs. | Reviewed routes, controllers and ownership rules. |
+| Seed Data & Smoke Testing | Generated database seeding and API smoke-test scripts. | Reviewed scripts and expected API responses. |
+
+**Overall Experience:** Code0 helped accelerate development and improve code organization. I reviewed the generated implementation and used it as a development aid rather than assuming AI-generated code was automatically correct.
+
+---
+
+## 16. License
 
 This project is open-source for educational and portfolio purposes. Add a `LICENSE` file if you wish to specify redistribution terms.
