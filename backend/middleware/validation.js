@@ -1,11 +1,12 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
+import AppError from "../utils/AppError.js";
 
 const validateObjectId = (req, res, next) => {
   const id = req.params.id;
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    return res.status(400).json({ error: { message: "Invalid ID format" } });
+    return next(new AppError("Invalid resource id", 400));
   }
   next();
 };
 
-module.exports = { validateObjectId };
+export { validateObjectId };

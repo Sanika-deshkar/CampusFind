@@ -1,11 +1,14 @@
-require("dotenv").config();
+import dotenv from "dotenv";
+dotenv.config();
 
-const express = require("express");
-const cors = require("cors");
-const mongoose = require("mongoose");
-const errorHandler = require("./middleware/errorHandler");
-const AppError = require("./utils/AppError");
-const authRoutes = require("./routes/authRoutes");
+import express from "express";
+import cors from "cors";
+import connectDB from "./config/db.js";
+import errorHandler from "./middleware/errorHandler.js";
+import AppError from "./utils/AppError.js";
+import authRoutes from "./routes/authRoutes.js";
+import itemRoutes from "./routes/itemRoutes.js";
+import claimRoutes from "./routes/claimRoutes.js";
 
 const app = express();
 
@@ -19,6 +22,8 @@ app.get("/api/health", (_req, res) => {
 
 // API routes
 app.use("/api/auth", authRoutes);
+app.use("/api/items", itemRoutes);
+app.use("/api/claims", claimRoutes);
 
 // 404 for unmatched routes — turned into an AppError so the handler formats it
 app.use((_req, _res, next) => {
@@ -28,10 +33,8 @@ app.use((_req, _res, next) => {
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/campusfind";
 
-mongoose
-  .connect(MONGO_URI)
+connectDB()
   .then(() => {
     console.log("MongoDB connected");
     app.listen(PORT, () => {
@@ -43,4 +46,4 @@ mongoose
     process.exit(1);
   });
 
-module.exports = app;
+export default app;

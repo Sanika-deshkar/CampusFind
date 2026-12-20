@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const claimSchema = new mongoose.Schema({
   item: {
@@ -14,7 +14,8 @@ const claimSchema = new mongoose.Schema({
   message: {
     type: String,
     trim: true,
-    default: ""
+    required: [true, "Claim message is required"],
+    maxlength: [1000, "Claim message cannot exceed 1000 characters"]
   },
   status: {
     type: String,
@@ -27,7 +28,7 @@ const claimSchema = new mongoose.Schema({
   }
 });
 
-// One pending claim per user per item (duplicate prevention)
+// Prevent duplicate claims from the same user for the same item.
 claimSchema.index({ item: 1, claimer: 1 }, { unique: true });
 
-module.exports = mongoose.model("Claim", claimSchema);
+export default mongoose.model("Claim", claimSchema);

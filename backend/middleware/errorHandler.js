@@ -1,4 +1,4 @@
-const AppError = require("../utils/AppError");
+import AppError from "../utils/AppError.js";
 
 const errorHandler = (err, req, res, next) => {
   // Log error for debugging
@@ -38,4 +38,4 @@ const errorHandler = (err, req, res, next) => {
   return res.status(500).json({ error: { message: "Internal server error" } });
 };
 
-module.exports = errorHandler;
+export default errorHandler;

@@ -1,9 +1,20 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const itemSchema = new mongoose.Schema({
+  type: {
+    type: String,
+    enum: ["lost", "found"],
+    required: [true, "Item type is required"]
+  },
+  category: {
+    type: String,
+    required: [true, "Category is required"],
+    trim: true
+  },
   title: {
     type: String,
-    required: [true, "Title is required"]
+    required: [true, "Title is required"],
+    trim: true
   },
   description: {
     type: String,
@@ -22,6 +33,11 @@ const itemSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  status: {
+    type: String,
+    enum: ["open", "resolved"],
+    default: "open"
+  },
   createdAt: {
     type: Date,
     default: Date.now
@@ -38,4 +54,4 @@ itemSchema.pre("save", function (next) {
   next();
 });
 
-module.exports = mongoose.model("Item", itemSchema);
+export default mongoose.model("Item", itemSchema);
