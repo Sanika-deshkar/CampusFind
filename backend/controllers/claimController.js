@@ -1,7 +1,11 @@
+import mongoose from "mongoose";
 import Claim from "../models/Claim.js";
 import Item from "../models/Item.js";
-import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
+import { CLAIM_STATUSES } from "../utils/constants.js";
+import { runWithOptionalTransaction } from "../utils/transaction.js";
+
+const MAX_CLAIMS_LIMIT = 100;
 
 const createClaim = async (req, res, next) => {
   try {
@@ -60,12 +64,35 @@ const getMyClaims = async (req, res, next) => {
 
 const getAllClaims = async (req, res, next) => {
   try {
-    const claims = await Claim.find()
+    const filter = {};
+    if (typeof req.query.status === "string" && CLAIM_STATUSES.includes(req.query.status)) {
+      filter.status = req.query.status;
+    }
+
+    const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+    const total = await Claim.countDocuments(filter);
+    let query = Claim.find(filter)
       .populate("item")
       .populate("claimer", "name email role")
       .populate("reviewedBy", "name email")
       .sort({ createdAt: -1 });
-    res.json({ claims });
+
+    const parsedLimit = Number.parseInt(req.query.limit, 10);
+    const limit =
+      Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.min(parsedLimit, MAX_CLAIMS_LIMIT)
+        : MAX_CLAIMS_LIMIT;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const parsedPage = Number.parseInt(req.query.page, 10);
+    const page = Number.isFinite(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, totalPages) : 1;
+
+    query = query.skip((page - 1) * limit).limit(limit);
+    const claims = await query;
+
+    if (hasPagination) {
+      return res.json({ claims, pagination: { page, limit, total, totalPages } });
+    }
+    return res.json({ claims, pagination: { page, limit, total, totalPages } });
   } catch (err) {
     next(err);
   }
@@ -86,59 +113,71 @@ const decideClaim = async (req, res, next) => {
     }
 
     const reviewedAt = new Date();
-    const claim = await Claim.findOneAndUpdate(
-      { _id: req.params.id, status: "pending" },
-      { status, adminNote: cleanNote, reviewedBy: req.user.userId, reviewedAt },
-      { new: true, runValidators: true }
-    );
-    if (!claim) {
-      const existingClaim = await Claim.findById(req.params.id).select("_id");
-      if (!existingClaim) return next(new AppError("Claim not found", 404));
-      return next(new AppError("Only pending claims can be decided", 409));
-    }
-
-    let autoRejectedCount = 0;
-    const resetClaim = () =>
-      Claim.findOneAndUpdate(
-        { _id: claim._id, status: "approved" },
-        { status: "pending", adminNote: "", reviewedBy: null, reviewedAt: null }
+    const { result } = await runWithOptionalTransaction(async (session) => {
+      const opts = session ? { session } : {};
+      const claim = await Claim.findOneAndUpdate(
+        { _id: req.params.id, status: "pending" },
+        { status, adminNote: cleanNote, reviewedBy: req.user.userId, reviewedAt },
+        { new: true, runValidators: true, ...opts }
       );
-
-    if (status === "approved") {
-      try {
-        const item = await Item.findOneAndUpdate(
-          { _id: claim.item, status: "open" },
-          { status: "resolved", updatedAt: Date.now() },
-          { new: true }
-        );
-        if (!item) {
-          await resetClaim();
-          return next(new AppError("Item is no longer open", 409));
-        }
-
-        // Automatically reject any other pending claims for the same resolved item.
-        const rejectedOthers = await Claim.updateMany(
-          { item: claim.item, _id: { $ne: claim._id }, status: "pending" },
-          {
-            status: "rejected",
-            adminNote: "Another claim for this item was approved.",
-            reviewedBy: req.user.userId,
-            reviewedAt
-          }
-        );
-        autoRejectedCount = rejectedOthers.modifiedCount || 0;
-      } catch (err) {
-        await resetClaim();
-        throw err;
+      if (!claim) {
+        const existingClaim = await Claim.findById(req.params.id, null, opts).select("_id");
+        if (!existingClaim) throw new AppError("Claim not found", 404);
+        throw new AppError("Only pending claims can be decided", 409);
       }
-    }
 
-    const populatedClaim = await Claim.findById(claim._id)
+      let autoRejectedCount = 0;
+
+      if (status === "approved") {
+        let resolvedItem = null;
+        try {
+          resolvedItem = await Item.findOneAndUpdate(
+            { _id: claim.item, status: "open" },
+            { status: "resolved", updatedAt: Date.now() },
+            { new: true, ...opts }
+          );
+          if (!resolvedItem) {
+            throw new AppError("Item is no longer open", 409);
+          }
+
+          const rejectedOthers = await Claim.updateMany(
+            { item: claim.item, _id: { $ne: claim._id }, status: "pending" },
+            {
+              status: "rejected",
+              adminNote: "Another claim for this item was approved.",
+              reviewedBy: req.user.userId,
+              reviewedAt
+            },
+            opts
+          );
+          autoRejectedCount = rejectedOthers.modifiedCount || 0;
+        } catch (err) {
+          // On standalone MongoDB (no session), roll back both claim AND item status.
+          if (!session) {
+            await Claim.findOneAndUpdate(
+              { _id: claim._id, status: "approved" },
+              { status: "pending", adminNote: "", reviewedBy: null, reviewedAt: null }
+            );
+            if (resolvedItem) {
+              await Item.findOneAndUpdate(
+                { _id: resolvedItem._id, status: "resolved" },
+                { status: "open", updatedAt: Date.now() }
+              );
+            }
+          }
+          throw err;
+        }
+      }
+
+      return { claimId: claim._id, autoRejectedCount };
+    });
+
+    const populatedClaim = await Claim.findById(result.claimId)
       .populate("item")
       .populate("claimer", "name email role")
       .populate("reviewedBy", "name email");
 
-    res.json({ claim: populatedClaim, autoRejectedCount });
+    res.json({ claim: populatedClaim, autoRejectedCount: result.autoRejectedCount });
   } catch (err) {
     next(err);
   }

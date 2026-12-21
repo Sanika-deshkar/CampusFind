@@ -1,35 +1,16 @@
-import AppError from "../utils/AppError.js";
+import { createRateLimiter } from "./rateLimit.js";
 
-const windowMs = 15 * 60 * 1000;
-const maxAttempts = 10;
-const maxTrackedIps = 10000;
-const attemptsByIp = new Map();
+const loginRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxAttempts: 10,
+  skipSuccessfulRequests: true,
+  message: "Too many login attempts. Try again later."
+});
 
-const loginRateLimit = (req, res, next) => {
-  const now = Date.now();
-  while (attemptsByIp.size > 0) {
-    const oldestEntry = attemptsByIp.entries().next().value;
-    if (oldestEntry[1].resetAt > now) break;
-    attemptsByIp.delete(oldestEntry[0]);
-  }
-
-  const attempt = attemptsByIp.get(req.ip);
-  if (!attempt || attempt.resetAt <= now) {
-    if (attempt) attemptsByIp.delete(req.ip);
-    if (attemptsByIp.size >= maxTrackedIps) {
-      const oldestAttempt = attemptsByIp.values().next().value;
-      res.setHeader("Retry-After", Math.ceil((oldestAttempt.resetAt - now) / 1000));
-      return next(new AppError("Login rate limiter is at capacity. Try again later.", 429));
-    }
-    attemptsByIp.set(req.ip, { count: 1, resetAt: now + windowMs });
-    return next();
-  }
-  if (attempt.count >= maxAttempts) {
-    res.setHeader("Retry-After", Math.ceil((attempt.resetAt - now) / 1000));
-    return next(new AppError("Too many login attempts. Try again later.", 429));
-  }
-  attempt.count += 1;
-  next();
-};
+export const registerRateLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  maxAttempts: 20,
+  message: "Too many registration attempts. Try again later."
+});
 
 export default loginRateLimit;

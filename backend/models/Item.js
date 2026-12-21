@@ -1,16 +1,20 @@
 import mongoose from "mongoose";
+import { ITEM_CATEGORIES, ITEM_STATUSES, ITEM_TYPES } from "../utils/constants.js";
 
 const itemSchema = new mongoose.Schema({
   type: {
     type: String,
-    enum: ["lost", "found"],
+    enum: ITEM_TYPES,
     required: [true, "Item type is required"]
   },
   category: {
     type: String,
+    enum: {
+      values: ITEM_CATEGORIES,
+      message: `Category must be one of: ${ITEM_CATEGORIES.join(", ")}`
+    },
     required: [true, "Category is required"],
-    trim: true,
-    maxlength: [60, "Category cannot exceed 60 characters"]
+    trim: true
   },
   title: {
     type: String,
@@ -41,7 +45,7 @@ const itemSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["open", "resolved"],
+    enum: ITEM_STATUSES,
     default: "open"
   },
   createdAt: {
@@ -54,7 +58,12 @@ const itemSchema = new mongoose.Schema({
   }
 });
 
-// Update timestamp on update
+// Indexes matching public board filtering/sorting and personal reports lookup.
+itemSchema.index({ isPublic: 1, type: 1, status: 1, category: 1, createdAt: -1 });
+itemSchema.index({ isPublic: 1, createdAt: -1 });
+itemSchema.index({ owner: 1, createdAt: -1 });
+
+// Update timestamp on save
 itemSchema.pre("save", function (next) {
   this.updatedAt = Date.now();
   next();

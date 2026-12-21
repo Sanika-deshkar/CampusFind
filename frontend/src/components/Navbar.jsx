@@ -88,7 +88,7 @@ const Navbar = () => {
               </>
             )}
             <div className="mobile-drawer-divider" />
-            <span className="subtle-copy" style={{ padding: "4px 12px" }}>
+            <span className="subtle-copy px-12 py-4">
               Signed in as {getDisplayName(user)} ({user.email})
             </span>
             <button className="btn btn-secondary btn-sm" onClick={handleLogout} type="button">

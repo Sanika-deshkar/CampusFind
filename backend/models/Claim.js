@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { CLAIM_STATUSES } from "../utils/constants.js";
 
 const claimSchema = new mongoose.Schema({
   item: {
@@ -19,7 +20,7 @@ const claimSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["pending", "approved", "rejected"],
+    enum: CLAIM_STATUSES,
     default: "pending"
   },
   adminNote: {
@@ -45,5 +46,8 @@ const claimSchema = new mongoose.Schema({
 
 // Prevent duplicate claims from the same user for the same item.
 claimSchema.index({ item: 1, claimer: 1 }, { unique: true });
+// Query indexes for student claim history and admin claim review queues.
+claimSchema.index({ claimer: 1, createdAt: -1 });
+claimSchema.index({ status: 1, createdAt: -1 });
 
 export default mongoose.model("Claim", claimSchema);

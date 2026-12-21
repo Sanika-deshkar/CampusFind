@@ -84,10 +84,10 @@ const AuthPage = ({ mode }) => {
     <section className="auth-container">
       <div className="panel panel-lg">
         <p className="eyebrow">CampusFind Account</p>
-        <h1 style={{ fontSize: "1.75rem", marginBottom: "8px" }}>
+        <h1 className="heading-lg mb-8">
           {isRegister ? "Create your account" : "Welcome back"}
         </h1>
-        <p className="muted-copy" style={{ marginBottom: "22px" }}>
+        <p className="muted-copy mb-22">
           {isRegister
             ? "Join CampusFind to report lost or found belongings and track your claims."
             : "Sign in to access your dashboard, reports, and claims."}

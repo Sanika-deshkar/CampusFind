@@ -115,7 +115,7 @@ const StudentDashboardPage = () => {
 
           <section className="dashboard-columns">
             <div className="panel">
-              <div className="section-header" style={{ marginBottom: "16px" }}>
+              <div className="section-header mb-16">
                 <h2>My recent reports</h2>
                 <Link className="text-link" to="/my-items">View all →</Link>
               </div>
@@ -145,7 +145,7 @@ const StudentDashboardPage = () => {
             </div>
 
             <div className="panel">
-              <div className="section-header" style={{ marginBottom: "16px" }}>
+              <div className="section-header mb-16">
                 <h2>My recent claims</h2>
                 <Link className="text-link" to="/my-claims">View all →</Link>
               </div>
@@ -179,7 +179,7 @@ const StudentDashboardPage = () => {
           </section>
 
           <section className="panel">
-            <div className="section-header" style={{ marginBottom: "16px" }}>
+            <div className="section-header mb-16">
               <h2>Latest on the campus board</h2>
               <Link className="text-link" to="/items">Explore all →</Link>
             </div>

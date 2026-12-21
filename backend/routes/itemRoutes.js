@@ -3,6 +3,7 @@ import { auth, optionalAuth, requireAdmin } from "../middleware/auth.js";
 import { validateObjectId } from "../middleware/validation.js";
 import {
   listItems,
+  getStats,
   getMyItems,
   getItem,
   createItem,
@@ -14,6 +15,7 @@ import {
 const router = express.Router();
 
 router.get("/", listItems);
+router.get("/stats", getStats);
 router.get("/mine", auth, getMyItems);
 router.post("/", auth, createItem);
 router.get("/:id", optionalAuth, validateObjectId, getItem);

@@ -76,8 +76,8 @@ const ReportItemPage = () => {
 
       <section className="panel panel-lg">
         <p className="eyebrow">New Report</p>
-        <h1 style={{ fontSize: "1.75rem", marginBottom: "8px" }}>Report a lost or found item</h1>
-        <p className="muted-copy" style={{ marginBottom: "24px" }}>
+        <h1 className="heading-lg mb-8">Report a lost or found item</h1>
+        <p className="muted-copy mb-24">
           Provide clear details so the campus community can recognize it quickly. For found items,
           keep sensitive identifying proof private for claim verification.
         </p>

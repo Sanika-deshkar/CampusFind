@@ -14,17 +14,11 @@ const WelcomePage = () => {
 
   useEffect(() => {
     let isCurrent = true;
-    api.get("/items")
-      .then((body) => {
+    Promise.all([api.get("/items/stats"), api.get("/items?limit=3&page=1")])
+      .then(([statsBody, itemsBody]) => {
         if (!isCurrent) return;
-        const allItems = body.items || [];
-        setRecentItems(allItems.slice(0, 3));
-        setStats({
-          total: allItems.length,
-          openLost: allItems.filter((item) => item.type === "lost" && item.status === "open").length,
-          openFound: allItems.filter((item) => item.type === "found" && item.status === "open").length,
-          resolved: allItems.filter((item) => item.status === "resolved").length
-        });
+        setRecentItems(itemsBody.items || []);
+        setStats(statsBody.stats || { total: 0, openLost: 0, openFound: 0, resolved: 0 });
       })
       .catch(() => {
         if (isCurrent) setError("Could not load live campus statistics right now.");
@@ -75,7 +69,7 @@ const WelcomePage = () => {
         </div>
       </section>
 
-      <section className="page-section" style={{ gap: "14px" }}>
+      <section className="page-section gap-14">
         <div className="section-header">
           <h2>How CampusFind works</h2>
         </div>
@@ -98,7 +92,7 @@ const WelcomePage = () => {
         </div>
       </section>
 
-      <section className="page-section" style={{ gap: "14px" }}>
+      <section className="page-section gap-14">
         <div className="section-header">
           <h2>Recently reported items</h2>
           <Link className="text-link" to="/items">View all items →</Link>

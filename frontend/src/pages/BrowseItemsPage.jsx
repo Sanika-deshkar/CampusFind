@@ -119,7 +119,7 @@ const BrowseItemsPage = () => {
       )}
 
       <section className="toolbar" aria-label="Search and filter items">
-        <div className="toolbar-row" style={{ justifyContent: "space-between" }}>
+        <div className="toolbar-row justify-between">
           <div className="tabs" role="group" aria-label="Filter by type">
             {[
               { value: "", label: "All items" },

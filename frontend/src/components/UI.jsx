@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Link } from "react-router";
 import { ITEM_CATEGORIES, formatDate } from "../lib/constants.js";
 import {
@@ -10,22 +10,17 @@ import {
   MapPinIcon
 } from "./Icons.jsx";
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export const StatusBadge = ({ status, label }) => {
   const value = (status || "").toLowerCase();
-  return (
-    <span className={`badge badge-${value}`}>
-      {label || value || "unknown"}
-    </span>
-  );
+  return <span className={`badge badge-${value}`}>{label || value || "unknown"}</span>;
 };
 
 export const Alert = ({ variant = "info", children, onDismiss }) => {
   const Icon =
-    variant === "error"
-      ? AlertCircleIcon
-      : variant === "success"
-        ? CheckIcon
-        : InfoIcon;
+    variant === "error" ? AlertCircleIcon : variant === "success" ? CheckIcon : InfoIcon;
 
   return (
     <div className={`alert alert-${variant}`} role={variant === "error" ? "alert" : "status"}>
@@ -66,17 +61,59 @@ export const EmptyState = ({ icon: Icon, title, description, action }) => (
 );
 
 export const Modal = ({ isOpen, title, description, onClose, children, size = "md" }) => {
+  const titleId = useId();
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
   useEffect(() => {
     if (!isOpen) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
+
+    previousFocusRef.current = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    // Move focus into the dialog when it opens.
+    const focusTimer = window.requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusables = dialog.querySelectorAll(FOCUSABLE_SELECTOR);
+      if (focusables.length > 0) focusables[0].focus();
+      else dialog.focus();
+    });
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusables = Array.from(dialog.querySelectorAll(FOCUSABLE_SELECTOR));
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(focusTimer);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+        previousFocusRef.current.focus();
+      }
     };
   }, [isOpen, onClose]);
 
@@ -91,22 +128,19 @@ export const Modal = ({ isOpen, title, description, onClose, children, size = "m
       role="presentation"
     >
       <div
+        aria-labelledby={titleId}
         aria-modal="true"
-        aria-labelledby="modal-title"
         className={`modal-dialog modal-${size}`}
+        ref={dialogRef}
         role="dialog"
+        tabIndex={-1}
       >
         <div className="modal-header">
           <div>
-            <h2 id="modal-title">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
             {description && <p className="muted-copy modal-description">{description}</p>}
           </div>
-          <button
-            aria-label="Close dialog"
-            className="icon-button"
-            onClick={onClose}
-            type="button"
-          >
+          <button aria-label="Close dialog" className="icon-button" onClick={onClose} type="button">
             <CloseIcon size={18} />
           </button>
         </div>
@@ -127,7 +161,7 @@ export const ConfirmModal = ({
   onConfirm,
   onCancel
 }) => (
-  <Modal isOpen={isOpen} title={title} onClose={isBusy ? () => {} : onCancel} size="sm">
+  <Modal isOpen={isOpen} onClose={isBusy ? () => {} : onCancel} size="sm" title={title}>
     <p className="modal-confirm-copy">{message}</p>
     <div className="modal-footer">
       <button className="btn btn-secondary" disabled={isBusy} onClick={onCancel} type="button">
@@ -188,14 +222,22 @@ export const Pagination = ({ page, totalPages, onPageChange }) => {
   );
 };
 
+export const getOwnerId = (owner) => {
+  if (!owner) return null;
+  if (typeof owner === "object") return owner._id || owner.id || null;
+  return owner;
+};
+
 export const ItemCard = ({ item, currentUser, footerAction }) => {
-  const isOwner = Boolean(currentUser && currentUser.id === item.owner);
+  const isOwner = Boolean(currentUser && currentUser.id === getOwnerId(item.owner));
   const isAdmin = currentUser?.role === "admin";
   const isClaimable = item.type === "found" && item.status === "open" && !isOwner && !isAdmin;
 
   const defaultFooter = isClaimable ? (
     <>
-      <Link className="card-link" to={`/items/${item._id}`}>Details</Link>
+      <Link className="card-link" to={`/items/${item._id}`}>
+        Details
+      </Link>
       <Link className="btn btn-primary btn-sm" to={`/items/${item._id}#claim`}>
         Claim this item →
       </Link>
@@ -238,9 +280,7 @@ export const ItemCard = ({ item, currentUser, footerAction }) => {
           <span>{formatDate(item.createdAt)}</span>
         </span>
       </div>
-      <div className="item-card-footer">
-        {footerAction || defaultFooter}
-      </div>
+      <div className="item-card-footer">{footerAction || defaultFooter}</div>
     </article>
   );
 };
@@ -291,9 +331,13 @@ export const ItemFormFields = ({ form, onChange, errors = {} }) => (
       <label className="field-label">
         Category *
         <select name="category" onChange={onChange} required value={form.category}>
-          <option disabled value="">Select a category</option>
+          <option disabled value="">
+            Select a category
+          </option>
           {ITEM_CATEGORIES.map((category) => (
-            <option key={category} value={category}>{category}</option>
+            <option key={category} value={category}>
+              {category}
+            </option>
           ))}
         </select>
         {errors.category && <span className="field-error">{errors.category}</span>}
@@ -306,7 +350,9 @@ export const ItemFormFields = ({ form, onChange, errors = {} }) => (
         maxLength={160}
         name="location"
         onChange={onChange}
-        placeholder={form.type === "found" ? "e.g., Library entrance desk" : "e.g., Science building room 204"}
+        placeholder={
+          form.type === "found" ? "e.g., Library entrance desk" : "e.g., Science building room 204"
+        }
         required
         type="text"
         value={form.location}
@@ -316,7 +362,9 @@ export const ItemFormFields = ({ form, onChange, errors = {} }) => (
 
     <label className="field-label">
       <span className="field-label-row">
-        <span>Description <span className="optional-tag">(optional)</span></span>
+        <span>
+          Description <span className="optional-tag">(optional)</span>
+        </span>
         <span className="char-count">{(form.description || "").length}/1500</span>
       </span>
       <textarea

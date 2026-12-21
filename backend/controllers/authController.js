@@ -18,6 +18,9 @@ const register = async (req, res, next) => {
     if (name !== undefined && typeof name !== "string") {
       return res.status(400).json({ error: { message: "Name must be a string" } });
     }
+    if (password.length > 72) {
+      return res.status(400).json({ error: { message: "Password cannot exceed 72 characters" } });
+    }
 
     const normalizedName = typeof name === "string" ? name.trim() : "";
     const normalizedEmail = email.trim().toLowerCase();
@@ -80,4 +83,13 @@ const me = async (req, res, next) => {
   }
 };
 
-export { register, login, me };
+const logout = async (req, res, next) => {
+  try {
+    await User.findByIdAndUpdate(req.user.userId, { $inc: { tokenVersion: 1 } });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+};
+
+export { register, login, me, logout };

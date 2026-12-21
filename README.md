@@ -198,11 +198,11 @@ erDiagram
 ```
 
 CampusFind uses 3 MongoDB collections:
-- **`users`** — `name`, `email` (unique, lowercase), `password` (bcrypt hashed), `role` (`student` | `admin`), `createdAt`.
-- **`items`** — `type` (`lost` | `found`), `category`, `title`, `description`, `location`, `owner` (ref `User`), `isPublic`, `status` (`open` | `resolved`), `createdAt`, `updatedAt`.
-- **`claims`** — `item` (ref `Item`), `claimer` (ref `User`), `message`, `status` (`pending` | `approved` | `rejected`), `adminNote`, `reviewedBy` (ref `User`), `reviewedAt`, `createdAt`. Unique compound index on **`{ item: 1, claimer: 1 }`**.
+- **`users`** — `name`, `email` (unique, lowercase), `password` (bcrypt hashed, 6–72 chars), `role` (`student` | `admin`), `tokenVersion` (server-side JWT revocation on logout), `createdAt`.
+- **`items`** — `type` (`lost` | `found`), `category` (enum), `title`, `description`, `location`, `owner` (ref `User`), `isPublic`, `status` (`open` | `resolved`), `createdAt`, `updatedAt`. Indexes on `{ isPublic: 1, type: 1, status: 1, category: 1, createdAt: -1 }`, `{ isPublic: 1, createdAt: -1 }`, and `{ owner: 1, createdAt: -1 }`.
+- **`claims`** — `item` (ref `Item`), `claimer` (ref `User`), `message`, `status` (`pending` | `approved` | `rejected`), `adminNote`, `reviewedBy` (ref `User`), `reviewedAt`, `createdAt`. Unique compound index on **`{ item: 1, claimer: 1 }`**, plus query indexes on `{ claimer: 1, createdAt: -1 }` and `{ status: 1, createdAt: -1 }`.
 
-Deleting an item cascades `Claim.deleteMany({ item })` to prevent orphaned claims.
+Deleting an item uses a MongoDB transaction (when supported on Atlas / replica sets) to remove the item and cascade-delete linked claims atomically. Sync indexes after schema updates via `npm run db:sync-indexes` inside `backend/`.
 
 ---
 
@@ -210,21 +210,23 @@ Deleting an item cascades `Claim.deleteMany({ item })` to prevent orphaned claim
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/health` | Public | Health check (`{ status: "ok" }`) |
-| `POST` | `/api/auth/register` | Public | Register a new student (`name`, `email`, `password`) → `201` |
+| `GET` | `/api/health` | Public | DB-aware health check (`200 ok` when connected, `503 degraded` otherwise) |
+| `POST` | `/api/auth/register` | Public (rate-limited) | Register a new student (`name`, `email`, `password`) → `201` |
 | `POST` | `/api/auth/login` | Public (rate-limited) | Authenticate user & issue JWT → `200` |
 | `GET` | `/api/auth/me` | Auth | Fetch current authenticated user |
-| `GET` | `/api/items` | Public | List public items; supports optional `type`, `category`, `status`, `q`, `page`, `limit` |
+| `POST` | `/api/auth/logout` | Auth | Revoke issued JWTs by incrementing `tokenVersion` → `204` |
+| `GET` | `/api/items` | Public | List public items (bounded pagination); supports `type`, `category`, `status`, `q`, `page`, `limit` |
+| `GET` | `/api/items/stats` | Public | Lightweight summary counts (`total`, `openLost`, `openFound`, `resolved`) |
 | `GET` | `/api/items/mine` | Auth | List items posted by the current user |
 | `GET` | `/api/items/:id` | Optional Auth | Item details + `myClaim` if signed in |
 | `POST` | `/api/items` | Auth | Create a lost or found item report → `201` |
-| `PATCH` | `/api/items/:id` | Owner / Admin | Update whitelisted fields (`type`, `category`, `title`, `description`, `location`) |
-| `DELETE` | `/api/items/:id` | Owner / Admin | Delete item and linked claims → `204` |
-| `PATCH` | `/api/items/:id/status` | Admin | Toggle item `open` / `resolved` |
+| `PATCH` | `/api/items/:id` | Owner / Admin | Update whitelisted fields (`type`, `category`, `title`, `description`, `location`; blocks `type` flip once claims exist) |
+| `DELETE` | `/api/items/:id` | Owner / Admin | Transactionally delete item and linked claims → `204` |
+| `PATCH` | `/api/items/:id/status` | Admin | Toggle item `open` / `resolved` (blocks reopening items with an approved claim) |
 | `POST` | `/api/claims` | Auth | Submit private claim on an open found item → `201` |
 | `GET` | `/api/claims/mine` | Auth | List own claims (`reviewedBy` contact returned **only** when `approved`) |
-| `GET` | `/api/claims` | Admin | List all claims with populated `item`, `claimer`, and `reviewedBy` |
-| `PATCH` | `/api/claims/:id/status` | Admin | Approve or reject pending claim with optional `adminNote` |
+| `GET` | `/api/claims` | Admin | List claims with optional `status`, `page`, `limit` pagination |
+| `PATCH` | `/api/claims/:id/status` | Admin | Transactionally approve or reject pending claim with optional `adminNote` |
 
 ---
 
@@ -277,10 +279,13 @@ npm run dev
 | Variable | Purpose |
 |---|---|
 | `PORT` | HTTP server port (default `5000`) |
-| `MONGO_URI` | MongoDB connection string |
-| `JWT_SECRET` | Secret key used to sign/verify JWTs |
-| `JWT_EXPIRES_IN` | Token lifetime (default `30d`) |
-| `BCRYPT_SALT_ROUNDS` | Bcrypt cost factor (default `10`) |
+| `NODE_ENV` | Runtime mode (`development` / `production` / `test`) |
+| `MONGO_URI` | MongoDB connection string (required in production) |
+| `JWT_SECRET` | Secret key used to sign/verify JWTs (required; min 32 chars in production) |
+| `JWT_EXPIRES_IN` | Token lifetime (default `7d`) |
+| `BCRYPT_SALT_ROUNDS` | Bcrypt cost factor (4–15, default `10`) |
+| `CORS_ORIGINS` | Comma-separated allowed browser origins (defaults to local Vite ports) |
+| `TRUST_PROXY` | Set `true` behind a reverse proxy so rate limits use forwarded client IPs |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_NAME` / `SEED_ADMIN_PASSWORD` | Seeded admin account details |
 | `SEED_STUDENT_EMAIL` / `SEED_STUDENT_NAME` / `SEED_STUDENT_PASSWORD` | Seeded student account details |
 | `API_BASE_URL` | Base URL used by `npm run smoke` (default `http://127.0.0.1:5000`) |
@@ -296,18 +301,30 @@ npm run dev
 ## 12. Verification & Checks
 
 ```powershell
-# Non-destructive API smoke test (with MongoDB & backend running)
+# Backend lint, unit + replica-set integration tests, and index sync
 cd backend
+npm run lint
+npm test
+npm run db:sync-indexes
+
+# Non-destructive API smoke test (with MongoDB & backend running)
 npm run smoke
 
-# Frontend production build
-cd frontend
+# Frontend lint, tests, and production build
+cd ../frontend
+npm run lint
+npm test
 npm run build
+
+# Optional containerized stack
+docker compose up --build
 ```
 
-- **Backend syntax:** Verified all `.js` files under `backend/` with `node --check`.
-- **Frontend build:** Verified clean Vite production build (`112 modules`, `~25 kB` CSS / `~337 kB` JS uncompressed; `~5.1 kB` / `~99 kB` gzipped).
-- **End-to-end API integration checks:** Verified health, registration/privilege-escalation block/validation, login/auth persistence, item CRUD/ownership/mass-assignment protection, `type`/`category`/`status`/regex-safe `q`/pagination filters, claim privacy/uniqueness/`myClaim`, atomic approval with pickup details (`adminNote`, `reviewedBy` scoped strictly to approved claims), auto-rejection of competing claims, cascade deletion of linked claims, invalid ObjectId `400`, and `404` handling.
+- **Backend tests:** `4/4` Vitest test files — **`25/25` tests passing** (`env`, `errorHandler`, `rateLimit`, and `api.test.js` integration suite running against a real local MongoDB 8.2 single-node replica set with transactions, covering health/headers/CORS, register privilege-escalation block, logout revocation, validation/type-injection guards, ownership/mass-assignment, ReDoS-safe search/pagination/`/stats`, duplicate/self claims, atomic approval + auto-rejection, invariants, and cascade deletion).
+- **Frontend tests:** `3/3` Vitest + React Testing Library test files — **`10/10` tests passing** (`AuthContext` / `ProtectedRoute`, `BrowseItemsPage`, and `UI` / `Modal` focus restoration / `ItemCard` / `Pagination`).
+- **Lint & build:** ESLint passed with `0` errors on both `backend/` and `frontend/`. Vite production build passed (`119` modules, lazy-loaded per-route chunks, `5.10s`).
+- **CI/CD:** GitHub Actions workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs backend lint + tests (with MongoDB 8 service) and frontend lint + tests + build on pushes and PRs to `main`.
+- **Known dependency advisory:** `npm audit --omit=dev` in `backend/` reports critical advisories in `mongoose@8.x`'s transitive `mongodb` driver (remediated only by breaking upgrade to `mongoose@9.x`). Frontend reports `0` vulnerabilities.
 
 ---
 
@@ -315,15 +332,15 @@ npm run build
 
 **Current Limitations:**
 - Rate limiter is in-memory (resets on restart; use Redis for multi-instance production).
-- JWTs are stored in `localStorage` for SPA simplicity (`HttpOnly`, `SameSite`, `Secure` cookies would reduce XSS exposure).
-- Atomic claim approval uses conditional updates + rollback (a multi-document MongoDB transaction is ideal on replica-set deployments).
+- JWTs are stored in `localStorage` for SPA simplicity (`HttpOnly`, `SameSite`, `Secure` cookies would further reduce XSS exposure), though `POST /api/auth/logout` now revokes issued tokens server-side via `tokenVersion`.
 - Separate `Lost` and `Found` reports are not yet auto-linked in the database (only the claimed `Found` item auto-resolves on approval).
+- `mongoose@8.x` remains pinned pending a planned major migration to `mongoose@9.x` to clear transitive `mongodb` driver advisories.
 
 **Potential Future Improvements:**
 - Optional item photo uploads (Cloudinary / S3).
 - Email notifications when claims are approved (with pickup details) or rejected.
 - Linking matching `Lost` reports when a `Found` item is resolved.
-- Server-side pagination inside admin tables and automated Jest/Supertest + React Testing Library suites.
+- Server-side pagination inside admin tables, `HttpOnly` refresh cookies, coverage thresholds, and Playwright E2E tests.
 
 ---
 
@@ -331,35 +348,52 @@ npm run build
 
 ```text
 CampusFind/
+├── .github/workflows/ci.yml        # GitHub Actions CI (lint, test, build)
 ├── backend/
-│   ├── config/db.js                # MongoDB connection
+│   ├── config/                     # db.js, env.js (startup validation)
 │   ├── controllers/                # authController, itemController, claimController
-│   ├── middleware/                 # auth (JWT + RBAC), errorHandler, loginRateLimit, validation
-│   ├── models/                     # User, Item, Claim schemas
+│   ├── middleware/                 # auth (JWT + RBAC + revocation), errorHandler, rateLimit,
+│   │                               # loginRateLimit, requestLogger, validation
+│   ├── models/                     # User, Item, Claim schemas + secondary indexes
 │   ├── routes/                     # authRoutes, itemRoutes, claimRoutes
-│   ├── scripts/apiSmokeTest.js     # Non-destructive API smoke test
-│   ├── utils/AppError.js           # Operational error class
-│   ├── .env.example
-│   ├── package.json
+│   ├── scripts/                    # apiSmokeTest.js, syncIndexes.js
+│   ├── tests/                      # Vitest unit & replica-set integration tests
+│   ├── utils/                      # AppError.js, constants.js, logger.js, transaction.js
+│   ├── app.js                      # Express app factory (helmet, CORS allowlist, routes)
+│   ├── server.js                   # Entry point with env check & graceful shutdown
 │   ├── seed.js                     # Idempotent seed script
-│   └── server.js                   # Express entry point
+│   ├── Dockerfile
+│   ├── eslint.config.js
+│   ├── vitest.config.js
+│   ├── .env.example
+│   └── package.json
 ├── frontend/
 │   ├── src/
-│   │   ├── components/             # Icons, UI, Navbar, Footer, WorkspaceLayout, ProtectedRoute
-│   │   ├── context/AuthContext.jsx # Global JWT session state
+│   │   ├── components/             # Icons, UI, EditItemModal, ErrorBoundary, Navbar, Footer,
+│   │   │   └── admin/              # AdminOverviewTab, AdminItemsTab, AdminClaimsTab, ClaimModals
+│   │   ├── context/AuthContext.jsx # JWT session state, logout revocation, offline retry
 │   │   ├── lib/                    # api.js (fetch wrapper), constants.js
-│   │   ├── pages/                  # Welcome, Auth, BrowseItems, ItemDetail, StudentDashboard,
-│   │   │                           # ReportItem, MyItems, MyClaims, AdminDashboard, NotFound
-│   │   ├── App.jsx                 # Route table & public/workspace layouts
+│   │   ├── pages/                  # Lazy-loaded route pages
+│   │   ├── tests/                  # Vitest + React Testing Library tests
+│   │   ├── App.jsx                 # ErrorBoundary, Suspense, route table & layouts
 │   │   ├── main.jsx                # React entry point
-│   │   └── styles.css              # Centralized responsive design system
+│   │   └── styles.css              # External CSS design system (0 inline styles)
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── eslint.config.js
 │   ├── .env.example
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
 ├── docs/
 │   └── AI_DEVELOPMENT_ACTIVITIES.md # Code0 activity log & evidence breakdown
+├── docker-compose.yml
+├── .editorconfig
+├── .gitattributes
+├── .nvmrc
+├── .prettierrc
 ├── .gitignore
+├── LICENSE
 └── README.md
 ```
 
@@ -373,4 +407,4 @@ For details on how **Code0** was used during the development of CampusFind — i
 
 ## 16. License
 
-This project is open-source for educational and portfolio purposes. Add a `LICENSE` file if you wish to specify redistribution terms.
+Released under the [MIT License](LICENSE).

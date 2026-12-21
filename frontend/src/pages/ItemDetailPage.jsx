@@ -263,7 +263,7 @@ const ItemDetailPage = () => {
                   Think this belongs to you? Sign in with your student account to submit a private
                   ownership proof message to the CampusFind admin team.
                 </p>
-                <div className="button-group" style={{ marginTop: "12px" }}>
+                <div className="button-group mt-12">
                   <Link className="btn btn-primary" to="/login" state={{ from: location }}>
                     Sign in to claim
                   </Link>
@@ -274,12 +274,12 @@ const ItemDetailPage = () => {
               </div>
             ) : myClaim ? (
               <div className="proof-box">
-                <div className="claim-card-header" style={{ marginBottom: "8px" }}>
-                  <p className="proof-label" style={{ marginBottom: 0 }}>Your submitted claim</p>
+                <div className="claim-card-header mb-8">
+                  <p className="proof-label mb-0">Your submitted claim</p>
                   <StatusBadge status={myClaim.status} />
                 </div>
                 <p className="proof-text">{myClaim.message}</p>
-                <div className="claim-meta-row" style={{ marginTop: "10px" }}>
+                <div className="claim-meta-row mt-10">
                   <span>Sent {formatDate(myClaim.createdAt)}</span>
                   <Link className="text-link" to="/my-claims">View in My claims →</Link>
                 </div>

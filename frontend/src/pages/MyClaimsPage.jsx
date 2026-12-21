@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../lib/api.js";
 import { formatDate, getApiErrorMessage, getDisplayName } from "../lib/constants.js";
@@ -11,31 +11,33 @@ const MyClaimsPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchClaims = () => {
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const fetchClaims = useCallback(() => {
     setIsLoading(true);
     setError("");
     return api.get("/claims/mine")
-      .then((body) => setClaims(body.claims || []))
-      .catch((requestError) => setError(getApiErrorMessage(requestError)))
-      .finally(() => setIsLoading(false));
-  };
-
-  useEffect(() => {
-    let isCurrent = true;
-    api.get("/claims/mine")
       .then((body) => {
-        if (isCurrent) setClaims(body.claims || []);
+        if (isMountedRef.current) setClaims(body.claims || []);
       })
       .catch((requestError) => {
-        if (isCurrent) setError(getApiErrorMessage(requestError));
+        if (isMountedRef.current) setError(getApiErrorMessage(requestError));
       })
       .finally(() => {
-        if (isCurrent) setIsLoading(false);
+        if (isMountedRef.current) setIsLoading(false);
       });
-    return () => {
-      isCurrent = false;
-    };
   }, []);
+
+  useEffect(() => {
+    fetchClaims();
+  }, [fetchClaims]);
 
   const counts = useMemo(() => ({
     all: claims.length,
@@ -171,7 +173,7 @@ const MyClaimsPage = () => {
                 <p className="proof-text">{claim.message}</p>
               </div>
 
-              <div className="claim-meta-row" style={{ justifyContent: "space-between" }}>
+              <div className="claim-meta-row justify-between">
                 <div className="claim-meta-row">
                   {claim.item?.location && (
                     <span className="meta-item">
