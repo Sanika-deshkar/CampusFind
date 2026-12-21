@@ -178,11 +178,8 @@ To represent the development history accurately:
 
 ---
 
-## Summary of Remaining Items & Attribution Boundaries (Honest Baseline)
+## Remaining Items & Attribution Notes
 
-- **Work not attributed to Code0:** The React/Vite frontend (`frontend/`, commits `2c161e4b` and `866fe6b0`), whose three checklist items remained unchecked (`[ ]`) in `.code0/tasks/6b274ec49fdaa47ee652ea69.md`; the CommonJS-to-ES-Modules migration and post-scaffold model/API expansion; README expansion (`40512478`); and metadata cleanup (`670b00c4`).
-- **Missing or external evidence:**
-  - Commits `19685fe1` and `801df604` lack `Co-authored-by: Code-Zero` trailers; confirm against your local `~/.code0/plans/` archive if exact provenance is requested.
-  - No `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/DATABASE.md`, or `docs/SECURITY.md` companion docs exist — all architecture, API, DB, and security documentation is consolidated in [`README.md`](../README.md).
-  - No MongoDB Atlas-specific config file exists in the repository; Atlas connectivity depends solely on `MONGO_URI` in a gitignored `.env`.
-  - UI screenshots are embedded in [`README.md`](../README.md) via GitHub-hosted assets rather than committed locally under `docs/screenshots/`, and automated Jest/Supertest/RTL test suites remain future improvements.
+- **Not attributed to Code0:** The React/Vite frontend (`frontend/`), CommonJS-to-ES-Modules migration, later schema/API expansions, and documentation/cleanup commits (`19685fe1`, `801df604`, `2c161e4b`, `866fe6b0`, `40512478`, `670b00c4`) carry no `Co-authored-by: Code-Zero` trailers (frontend checklist items also remained unchecked).
+- **Out of scope / future work:** Automated Jest/Supertest/RTL test suites, MongoDB Atlas-specific config, and separate `docs/ARCHITECTURE.md` / `API.md` / `DATABASE.md` / `SECURITY.md` files (currently consolidated in [`README.md`](../README.md)).
+- **Screenshots:** Embedded in [`README.md`](../README.md) via GitHub-hosted assets.
