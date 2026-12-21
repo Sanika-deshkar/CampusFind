@@ -185,4 +185,4 @@ To represent the development history accurately:
   - Commits `19685fe1` and `801df604` lack `Co-authored-by: Code-Zero` trailers; confirm against your local `~/.code0/plans/` archive if exact provenance is requested.
   - No `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/DATABASE.md`, or `docs/SECURITY.md` companion docs exist — all architecture, API, DB, and security documentation is consolidated in [`README.md`](../README.md).
   - No MongoDB Atlas-specific config file exists in the repository; Atlas connectivity depends solely on `MONGO_URI` in a gitignored `.env`.
-  - No screenshots are committed yet under `docs/screenshots/`, and automated Jest/Supertest/RTL test suites remain future improvements.
+  - UI screenshots are embedded in [`README.md`](../README.md) via GitHub-hosted assets rather than committed locally under `docs/screenshots/`, and automated Jest/Supertest/RTL test suites remain future improvements.

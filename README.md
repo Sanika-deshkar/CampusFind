@@ -318,7 +318,6 @@ npm run build
 - JWTs are stored in `localStorage` for SPA simplicity (`HttpOnly`, `SameSite`, `Secure` cookies would reduce XSS exposure).
 - Atomic claim approval uses conditional updates + rollback (a multi-document MongoDB transaction is ideal on replica-set deployments).
 - Separate `Lost` and `Found` reports are not yet auto-linked in the database (only the claimed `Found` item auto-resolves on approval).
-- Screenshots are placeholders awaiting local captures.
 
 **Potential Future Improvements:**
 - Optional item photo uploads (Cloudinary / S3).
